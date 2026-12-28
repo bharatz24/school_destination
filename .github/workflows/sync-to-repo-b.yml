@@ -1,0 +1,32 @@
+name: Sync to Repository B
+
+on:
+  push:
+  delete:
+  schedule:
+    - cron: "17 20 * * *"   # every night, 01:47 IST
+  workflow_dispatch:        # manual run
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repo-sync
+
+jobs:
+  sync:
+    if: github.repository == 'bharatz24/school_source'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync branches and tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_KEY: ${{ secrets.SYNC_DEPLOY_KEY }}
+        run: |
+          install -m 600 /dev/null "$RUNNER_TEMP/key"
+          printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > "$RUNNER_TEMP/key"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone --bare "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo.git
+          cd repo.git
+          git push --prune "git@github.com:bharatz24/school_destination.git" \
+            '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
